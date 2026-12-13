@@ -1,45 +1,35 @@
 
 import os
 import sys
-from openai import AzureOpenAI
+from openai import OpenAI
 
-# Validate input
-if len(sys.argv) < 2:
-    raise SystemExit("Usage: python ai/analyze.py build.log")
+endpoint = os.environ["FOUNDRY_ENDPOINT"].rstrip("/")
 
-log_file = sys.argv[1]
-
-if not os.path.exists(log_file):
-    raise SystemExit("Build log not found")
-
-with open(log_file, "r", encoding="utf-8", errors="replace") as f:
-    logs = f.read()
-
-client = AzureOpenAI(
-    azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
-    api_key=os.environ["AZURE_OPENAI_API_KEY"],
-    api_version=os.environ["AZURE_OPENAI_API_VERSION"]
+client = OpenAI(
+    base_url=f"{endpoint}/openai/v1/",
+    api_key=os.environ["FOUNDRY_API_KEY"]
 )
 
+with open(sys.argv[1], "r", errors="replace") as f:
+    logs = f.read()
+
 response = client.chat.completions.create(
-    model=os.environ["AZURE_OPENAI_DEPLOYMENT"],
+    model=os.environ["FOUNDRY_MODEL"],
     messages=[
         {
             "role": "system",
             "content": """
-            You are a Senior DevOps Engineer.
-
-            Analyze the Maven build failure.
+            You are an experienced DevOps engineer.
+            Analyze Maven build failures.
 
             Provide:
             1. Error details
             2. Possible root cause
             3. Recommended solution
-            4. Commands to troubleshoot
+            4. Troubleshooting commands
             5. Prevention steps
 
-            Only use evidence from the supplied logs.
-            Do not invent root causes.
+            Use only evidence from the supplied logs.
             """
         },
         {
@@ -52,8 +42,7 @@ response = client.chat.completions.create(
 
 report = response.choices[0].message.content
 
-with open("ai-report.md", "w", encoding="utf-8") as f:
-    f.write("# AI Build Failure Analysis\n\n")
+with open("ai-report.md", "w") as f:
     f.write(report)
 
 print(report)
