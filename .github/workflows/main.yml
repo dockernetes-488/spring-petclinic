@@ -53,15 +53,22 @@ jobs:
           exit ${PIPESTATUS[0]}
 
       # 6. AI Build Failure Analysis
+      
       - name: AI Build Failure Analysis
         if: steps.build.outcome == 'failure'
         env:
           FOUNDRY_ENDPOINT: ${{ secrets.FOUNDRY_ENDPOINT }}
           FOUNDRY_API_KEY: ${{ secrets.FOUNDRY_API_KEY }}
-          FOUNDRY_MODEL: ${{ vars.FOUNDRY_MODEL }}
+          FOUNDRY_MODEL: ${{ secrets.FOUNDRY_MODEL }}
         run: |
-          pip install openai
-          python ai/analyze.py build.log
+          echo "Checking Foundry configuration..."
+      
+          python -c "import os; print('Endpoint configured:', bool(os.getenv('FOUNDRY_ENDPOINT')))"
+          python -c "import os; print('API key configured:', bool(os.getenv('FOUNDRY_API_KEY')))"
+          python -c "import os; print('Model configured:', bool(os.getenv('FOUNDRY_MODEL')))"
+      
+          python -u ai/analyze.py build.log
+
 
       # 7. Upload AI Report
       - name: Upload AI Report
