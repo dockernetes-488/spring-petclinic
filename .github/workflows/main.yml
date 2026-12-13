@@ -1,0 +1,88 @@
+
+name: AI Powered Java CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Maven Build with AI Analysis
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # 1. Checkout source code
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      # 2. Setup Java
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # 3. Setup Python
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # 4. Install AI dependencies
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install openai
+
+      # 5. Maven Build and Unit Tests
+      - name: Maven Build
+        id: build
+        continue-on-error: true
+        shell: bash
+        run: |
+          mvn clean verify 2>&1 | tee build.log
+          exit ${PIPESTATUS[0]}
+
+      # 6. AI Build Failure Analysis
+      - name: AI Build Failure Analysis
+        if: steps.build.outcome == 'failure'
+        env:
+          AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
+          AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+          AZURE_OPENAI_API_VERSION: ${{ vars.AZURE_OPENAI_API_VERSION }}
+          AZURE_OPENAI_DEPLOYMENT: ${{ vars.AZURE_OPENAI_DEPLOYMENT }}
+        run: |
+          python ai/analyze.py build.log
+
+      # 7. Upload AI Report
+      - name: Upload AI Report
+        if: always() && steps.build.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-build-analysis
+          path: ai-report.md
+          if-no-files-found: warn
+
+      # 8. Fail pipeline if build failed
+      - name: Fail Pipeline if Build Failed
+        if: steps.build.outcome == 'failure'
+        run: exit 1
+
+      # 9. Build Docker Image
+      - name: Docker Build
+        run: |
+          docker build -t springboot-app:${{ github.sha }} .
+
+      # 10. Docker Image Information
+      - name: Display Docker Image
+        run: |
+          docker images springboot-app:${{ github.sha }}
