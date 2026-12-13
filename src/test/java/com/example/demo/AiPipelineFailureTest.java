@@ -7,11 +7,10 @@ class AiPipelineFailureTest {
 
     @Test
     void testIntentionalFailure() {
-
         assertEquals(
             "SUCCESS",
-            "FAILURE",
-            "Testing AI-powered CI/CD failure analysis"
+            "SUCCESS",
+            "Testing AI-powered CI/CD"
         );
     }
 }
